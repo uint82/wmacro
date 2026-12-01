@@ -70,11 +70,7 @@ fn format_test_summary(
         }
     };
 
-    let mut lines = vec![format!(
-        "exit {}  in {:.2}s",
-        code,
-        elapsed.as_secs_f32()
-    )];
+    let mut lines = vec![format!("exit {}  in {:.2}s", code, elapsed.as_secs_f32())];
     lines.push(format!("stdout: {}", truncate(&out)));
     lines.push(format!("stderr: {}", truncate(&err)));
 
@@ -256,7 +252,11 @@ impl ModalWidget for RunCommandModal {
             .num_columns(2)
             .spacing([10.0, 6.0])
             .show(ui, |ui| {
-                ui.label(egui::RichText::new("Stdout -> $").color(palette.text_muted).size(11.0));
+                ui.label(
+                    egui::RichText::new("Stdout -> $")
+                        .color(palette.text_muted)
+                        .size(11.0),
+                );
                 ui.add(
                     egui::TextEdit::singleline(&mut self.store_stdout)
                         .id(egui::Id::new("run_cmd_stdout"))
@@ -265,7 +265,11 @@ impl ModalWidget for RunCommandModal {
                 );
                 ui.end_row();
 
-                ui.label(egui::RichText::new("Stderr -> $").color(palette.text_muted).size(11.0));
+                ui.label(
+                    egui::RichText::new("Stderr -> $")
+                        .color(palette.text_muted)
+                        .size(11.0),
+                );
                 ui.add(
                     egui::TextEdit::singleline(&mut self.store_stderr)
                         .id(egui::Id::new("run_cmd_stderr"))
@@ -274,7 +278,11 @@ impl ModalWidget for RunCommandModal {
                 );
                 ui.end_row();
 
-                ui.label(egui::RichText::new("Exit code -> $").color(palette.text_muted).size(11.0));
+                ui.label(
+                    egui::RichText::new("Exit code -> $")
+                        .color(palette.text_muted)
+                        .size(11.0),
+                );
                 ui.add(
                     egui::TextEdit::singleline(&mut self.store_exit_code)
                         .id(egui::Id::new("run_cmd_exit"))
@@ -283,7 +291,11 @@ impl ModalWidget for RunCommandModal {
                 );
                 ui.end_row();
 
-                ui.label(egui::RichText::new("PID -> $").color(palette.text_muted).size(11.0));
+                ui.label(
+                    egui::RichText::new("PID -> $")
+                        .color(palette.text_muted)
+                        .size(11.0),
+                );
                 ui.add(
                     egui::TextEdit::singleline(&mut self.store_pid)
                         .id(egui::Id::new("run_cmd_pid"))
@@ -295,14 +307,22 @@ impl ModalWidget for RunCommandModal {
 
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("Timeout (ms):").color(palette.text_muted).size(11.0));
+            ui.label(
+                egui::RichText::new("Timeout (ms):")
+                    .color(palette.text_muted)
+                    .size(11.0),
+            );
             ui.add(
                 egui::TextEdit::singleline(&mut self.timeout_text)
                     .id(egui::Id::new("run_cmd_timeout"))
                     .hint_text("5000")
                     .desired_width(80.0),
             );
-            ui.label(egui::RichText::new("empty = no timeout").color(palette.text_muted).size(10.0));
+            ui.label(
+                egui::RichText::new("empty = no timeout")
+                    .color(palette.text_muted)
+                    .size(10.0),
+            );
         });
         if !self.timeout_text.trim().is_empty() && parse_timeout(&self.timeout_text).is_none() {
             ui.add_space(2.0);
@@ -344,7 +364,10 @@ impl ModalWidget for RunCommandModal {
         if ui
             .add_enabled(
                 can_commit,
-                egui::Button::new(egui::RichText::new(format!("{}  Test", egui_phosphor::regular::PLAY)).size(12.0)),
+                egui::Button::new(
+                    egui::RichText::new(format!("{}  Test", egui_phosphor::regular::PLAY))
+                        .size(12.0),
+                ),
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text("Runs this command now and shows exit code plus captured output.")
@@ -424,13 +447,24 @@ impl ModalWidget for RunCommandModal {
         }
 
         // handle Enter submission when command field focused
-        let command_focused = ui.ctx().memory(|m| m.focused() == Some(egui::Id::new("run_cmd_command")));
-        let args_focused = ui.ctx().memory(|m| m.focused() == Some(egui::Id::new("run_cmd_args")));
-        if (command_focused || args_focused) && ui.input(|i| i.key_pressed(egui::Key::Enter)) && can_commit {
+        let command_focused = ui
+            .ctx()
+            .memory(|m| m.focused() == Some(egui::Id::new("run_cmd_command")));
+        let args_focused = ui
+            .ctx()
+            .memory(|m| m.focused() == Some(egui::Id::new("run_cmd_args")));
+        if (command_focused || args_focused)
+            && ui.input(|i| i.key_pressed(egui::Key::Enter))
+            && can_commit
+        {
             return ModalOutcome::Commit(make_cmd());
         }
 
-        let label = if self.edit_idx.is_some() { "Save" } else { "Add" };
+        let label = if self.edit_idx.is_some() {
+            "Save"
+        } else {
+            "Add"
+        };
         let mut outcome = ModalOutcome::Open;
 
         super::right_aligned_row(ui, |ui| {

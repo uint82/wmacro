@@ -200,7 +200,10 @@ fn round_trip_run_command_all_fields() {
         *wait = false;
     }
     let script = serialize(&m);
-    assert!(script.contains("wait=false"), "fire-and-forget flag must be serialized");
+    assert!(
+        script.contains("wait=false"),
+        "fire-and-forget flag must be serialized"
+    );
     let parsed = deserialize(&script).expect("deserialize");
     match &parsed.commands[0] {
         MacroCommand::RunCommand { wait, .. } => assert!(!*wait),

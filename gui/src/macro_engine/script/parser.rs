@@ -351,14 +351,15 @@ fn parse_command(line: &ParsedLine) -> Option<MacroCommand> {
             let args_str = args.get("args").cloned().unwrap_or_default();
             let use_shell = arg_or(args, "shell", false);
             let working_dir = args.get("workdir").cloned().unwrap_or_default();
-            let store_stdout = parse_store_var(args, "store_stdout")
-                .or_else(|| parse_store_var(args, "stdout"));
-            let store_stderr = parse_store_var(args, "store_stderr")
-                .or_else(|| parse_store_var(args, "stderr"));
+            let store_stdout =
+                parse_store_var(args, "store_stdout").or_else(|| parse_store_var(args, "stdout"));
+            let store_stderr =
+                parse_store_var(args, "store_stderr").or_else(|| parse_store_var(args, "stderr"));
             let store_exit_code = parse_store_var(args, "store_exit_code")
                 .or_else(|| parse_store_var(args, "store_exit"))
                 .or_else(|| parse_store_var(args, "exit_code"));
-            let store_pid = parse_store_var(args, "store_pid").or_else(|| parse_store_var(args, "pid"));
+            let store_pid =
+                parse_store_var(args, "store_pid").or_else(|| parse_store_var(args, "pid"));
             let timeout_ms = args
                 .get("timeout_ms")
                 .and_then(|s| s.parse::<u64>().ok())
@@ -368,10 +369,7 @@ fn parse_command(line: &ParsedLine) -> Option<MacroCommand> {
                 args.get("wait").map(String::as_str),
                 Some("false") | Some("0") | Some("no")
             );
-            let stdin_text = args
-                .get("stdin")
-                .filter(|s| !s.is_empty())
-                .cloned();
+            let stdin_text = args.get("stdin").filter(|s| !s.is_empty()).cloned();
             let env_vars = args
                 .get("env")
                 .map(|raw| parse_env_pairs(raw))
