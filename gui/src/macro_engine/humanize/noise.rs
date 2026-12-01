@@ -16,8 +16,8 @@ impl LowFrequencyNoise {
             counter: 0,
             current_value: 0.0,
         };
-        for i in 0..5 {
-            n.white_values[i] = rng.next_range(-1.0, 1.0);
+        for value in &mut n.white_values {
+            *value = rng.next_range(-1.0, 1.0);
         }
         n
     }
