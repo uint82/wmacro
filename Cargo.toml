@@ -11,7 +11,6 @@ version = "0.3.0"
 edition = "2024"
 authors = ["Hilmi Abroor <abroorhilmi@gmail.com>"]
 license = "GPL-3.0"
-repository = "https://github.com/uint82/wmacro"
 
 [workspace.dependencies]
 wmacro-core-types = { path = "core_types", version = "0.3.0" }
@@ -24,12 +23,10 @@ anyhow = "1"
 # gui-only
 eframe = "0.34"
 egui = "0.34"
-bincode = "1"
 rfd = "0.17"
 directories = "5"
 egui-phosphor = "0.12"
 image = "0.25.10"
-imageproc = "0.27.0"
 rayon = "1.12.0"
 rustfft = "6.4.1"
 transpose = "0.2"
@@ -66,9 +63,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.image]
-opt-level = 3
-
-[profile.dev.package.imageproc]
 opt-level = 3
 
 [profile.dev.package.transpose]
