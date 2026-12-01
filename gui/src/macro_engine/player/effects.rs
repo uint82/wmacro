@@ -286,7 +286,11 @@ fn apply_workdir_and_env(
 
 /// builds the base command: a single shell line via `sh -c`, or an executable
 /// with quote-aware argument splitting (mirrors AHK Run's target handling).
-fn build_command(resolved_command: &str, resolved_args: &str, use_shell: bool) -> std::process::Command {
+fn build_command(
+    resolved_command: &str,
+    resolved_args: &str,
+    use_shell: bool,
+) -> std::process::Command {
     if use_shell {
         let shell_line = if resolved_args.trim().is_empty() {
             resolved_command.to_string()
@@ -388,8 +392,12 @@ fn spawn_and_collect(
         }
     };
 
-    let stdout = drain_out.join().map_err(|_| "stdout reader panicked".to_string())?;
-    let stderr = drain_err.join().map_err(|_| "stderr reader panicked".to_string())?;
+    let stdout = drain_out
+        .join()
+        .map_err(|_| "stdout reader panicked".to_string())?;
+    let stderr = drain_err
+        .join()
+        .map_err(|_| "stderr reader panicked".to_string())?;
 
     Ok(std::process::Output {
         status,
@@ -725,8 +733,8 @@ mod tests {
 
     #[test]
     fn run_abort_terminates_child_promptly() {
-        use std::sync::atomic::AtomicBool;
         use std::sync::Arc;
+        use std::sync::atomic::AtomicBool;
         let mut vars = HashMap::new();
 
         let kill = Arc::new(AtomicBool::new(false));
@@ -768,13 +776,17 @@ mod tests {
             return;
         }
         assert_eq!(expand_tilde("~"), home);
-        assert_eq!(expand_tilde("~/sub"), format!("{}/sub", home.trim_end_matches('/')));
+        assert_eq!(
+            expand_tilde("~/sub"),
+            format!("{}/sub", home.trim_end_matches('/'))
+        );
         assert_eq!(expand_tilde("/tmp"), "/tmp");
     }
 
     #[test]
     fn parse_env_pairs_handles_quoted_values() {
-        let pairs = crate::macro_engine::script::parse_env_pairs("A=1 MSG=\"hi there\" B=2 C='x y'");
+        let pairs =
+            crate::macro_engine::script::parse_env_pairs("A=1 MSG=\"hi there\" B=2 C='x y'");
         assert_eq!(
             pairs,
             vec![

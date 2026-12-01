@@ -152,8 +152,8 @@ pub fn query_outputs() -> Result<Vec<OutputInfo>> {
 
     let use_xdg = state.xdg_mgr.is_some();
     if let Some(mgr) = &state.xdg_mgr {
-        for idx in 0..state.outputs.len() {
-            mgr.get_xdg_output(&state.proxies[idx], &qh, idx);
+        for (idx, proxy) in state.proxies.iter().enumerate() {
+            mgr.get_xdg_output(proxy, &qh, idx);
         }
     }
 

@@ -31,7 +31,7 @@ pub fn draw_base_alert(
             ui.add_space(8.0);
             ui.label(egui::RichText::new(&alert.message).color(palette.text_muted));
 
-        if let Some(note_text) = &alert.note {
+            if let Some(note_text) = &alert.note {
                 ui.add_space(12.0);
                 egui::Frame::NONE
                     .fill(palette.bg_element)

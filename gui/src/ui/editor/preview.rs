@@ -176,7 +176,9 @@ pub fn row_preview(cmd: &MacroCommand) -> String {
             if let Some(t) = timeout_ms {
                 lines.push(format!("timeout: {}ms", t));
             }
-            lines.push("Supports $variable interpolation in command/args/workdir/stdin/env.".to_string());
+            lines.push(
+                "Supports $variable interpolation in command/args/workdir/stdin/env.".to_string(),
+            );
             lines.join("\n")
         }
         MacroCommand::SetVariable { target, value } => format!(

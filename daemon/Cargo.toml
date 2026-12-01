@@ -12,7 +12,6 @@ serde_json.workspace = true
 inotify.workspace = true
 log.workspace = true
 env_logger.workspace = true
-anyhow.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 evdev.workspace = true
