@@ -2,7 +2,7 @@
 
 use crate::state::SharedState;
 use crate::ui::IdeState;
-use crate::ui::editor::actions::{plural, sync_event_count};
+use crate::ui::editor::actions::plural;
 use crate::ui::editor::replace;
 use crate::ui::theme::ThemePalette;
 use eframe::egui;
@@ -210,7 +210,9 @@ fn replace_current_match(state: &SharedState, ide: &mut IdeState, palette: &Them
     } else {
         0
     };
-    sync_event_count(&mut s.macro_state);
+    if count > 0 {
+        s.mark_macro_modified();
+    }
     s.status_msg = if count > 0 {
         format!("Replaced {count} occurrence{}", plural(count))
     } else {
@@ -237,7 +239,9 @@ fn replace_all_matches(state: &SharedState, ide: &mut IdeState, palette: &ThemeP
     } else {
         0
     };
-    sync_event_count(&mut s.macro_state);
+    if count > 0 {
+        s.mark_macro_modified();
+    }
     s.status_msg = if count > 0 {
         format!("Replaced {count} occurrence{}", plural(count))
     } else {

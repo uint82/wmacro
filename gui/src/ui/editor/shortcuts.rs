@@ -207,7 +207,7 @@ fn handle_paste(state: &SharedState, ide: &mut IdeState, os_text: Option<&str>) 
         super::actions::rename_label_if_needed(&mut cloned, &m.commands);
         m.commands.insert(insert_idx + i, cloned);
     }
-    s.macro_state.events_captured = m.commands.len();
+    s.mark_macro_modified();
 
     let count = commands.len();
     let suffix = if from_os_text {
@@ -249,7 +249,9 @@ fn handle_duplicate(state: &SharedState, ide: &mut IdeState) {
         super::actions::rename_label_if_needed(&mut cloned, &m.commands);
         m.commands.insert(insert_idx + i, cloned);
     }
-    s.macro_state.events_captured = m.commands.len();
+    if !to_duplicate.is_empty() {
+        s.mark_macro_modified();
+    }
 
     let count = to_duplicate.len();
     s.status_msg = format!("Duplicated {count} command{}", plural(count));
@@ -275,7 +277,7 @@ fn handle_delete(state: &SharedState, ide: &mut IdeState) {
     for &idx in &idxs {
         m.commands.remove(idx);
     }
-    s.macro_state.events_captured = m.commands.len();
+    s.mark_macro_modified();
     let count = idxs.len();
     s.status_msg = format!("Deleted {count} command{}", plural(count));
     ide.selected.clear();
@@ -307,7 +309,7 @@ fn handle_cut(ctx: &egui::Context, state: &SharedState, ide: &mut IdeState) {
     for &idx in idxs.iter().rev() {
         m.commands.remove(idx);
     }
-    s.macro_state.events_captured = m.commands.len();
+    s.mark_macro_modified();
 
     ide.clipboard = copied;
     ide.selected.clear();
@@ -323,6 +325,7 @@ fn handle_undo(state: &SharedState, ide: &mut IdeState) {
     if s.macro_state.undo() {
         ide.selected.clear();
         ide.last_clicked_idx = None;
+        s.mark_macro_modified();
         s.status_msg = String::from("Undo");
     }
 }
@@ -335,6 +338,7 @@ fn handle_redo(state: &SharedState, ide: &mut IdeState) {
     if s.macro_state.redo() {
         ide.selected.clear();
         ide.last_clicked_idx = None;
+        s.mark_macro_modified();
         s.status_msg = String::from("Redo");
     }
 }
@@ -428,11 +432,13 @@ fn handle_move_selection(state: &SharedState, ide: &mut IdeState, dir: MoveDir) 
         return;
     };
 
-    match dir {
+    let changed = match dir {
         MoveDir::Up => super::actions::handle_move_up(ide, &mut m.commands),
         MoveDir::Down => super::actions::handle_move_down(ide, &mut m.commands),
+    };
+    if changed {
+        s.mark_macro_modified();
     }
-    s.macro_state.events_captured = m.commands.len();
 
     let moved = ide.selected.len();
     let direction = match dir {
