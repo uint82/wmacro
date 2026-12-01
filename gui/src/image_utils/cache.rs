@@ -24,7 +24,9 @@ pub(crate) fn load_target_cached(path: &str) -> Result<Arc<GrayImage>> {
 
     img_rgba
         .into_raw()
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .zip(img.iter_mut())
         .for_each(|(rgba, g)| {
             *g = ((rgba[0] as u16 * 77 + rgba[1] as u16 * 150 + rgba[2] as u16 * 29) >> 8) as u8;
