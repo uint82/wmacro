@@ -1,11 +1,11 @@
 //! daemon binary: listens on a unix socket, replays input via `uinput`, and records input from `evdev`.
 
-use log::{error, info};
+use log::{error, info, warn};
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, chown};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::process::Command;
+use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{
     Arc,
@@ -15,6 +15,8 @@ use wmacro_core_types::{DaemonEvent, DaemonRequest, HardwareEvent, HotkeyEvent};
 
 pub mod evdev_listener;
 pub mod uinput;
+
+const SOCKET_MODE: u32 = 0o660;
 
 fn get_socket_path() -> String {
     "/run/wmacro/wmacro.sock".to_string()
@@ -50,27 +52,34 @@ fn init_backend() -> Option<uinput::UinputBackend> {
         .ok()
 }
 
+fn sudo_owner() -> Option<(u32, u32)> {
+    let uid = std::env::var("SUDO_UID").ok()?;
+    let gid = std::env::var("SUDO_GID").ok()?;
+    Some((uid.parse().ok()?, gid.parse().ok()?))
+}
+
+fn apply_owner(path: &Path, owner: Option<(u32, u32)>) {
+    let Some((uid, gid)) = owner else {
+        return;
+    };
+    if let Err(e) = chown(path, Some(uid), Some(gid)) {
+        warn!("[daemon] Failed to change owner of {}: {e}", path.display());
+    }
+}
+
 fn bind_socket(socket_path: &str) -> UnixListener {
-    if let Some(parent) = std::path::Path::new(socket_path).parent()
+    let owner = sudo_owner();
+
+    if let Some(parent) = Path::new(socket_path).parent()
         && !parent.exists()
     {
         // TODO: propagate startup errors as Results instead of panicking here.
-        std::fs::create_dir_all(parent).expect("Failed to create socket directory");
+        fs::create_dir_all(parent).expect("Failed to create socket directory");
 
-        if let (Ok(uid), Ok(gid)) = (std::env::var("SUDO_UID"), std::env::var("SUDO_GID")) {
-            let mut dir_perms = fs::metadata(parent).unwrap().permissions();
-            dir_perms.set_mode(0o700);
-            fs::set_permissions(parent, dir_perms).unwrap();
-
-            let _ = Command::new("chown")
-                .arg(format!("{}:{}", uid, gid))
-                .arg(parent)
-                .status();
-        } else {
-            let mut dir_perms = fs::metadata(parent).unwrap().permissions();
-            dir_perms.set_mode(0o755);
-            fs::set_permissions(parent, dir_perms).unwrap();
-        }
+        let mut dir_perms = fs::metadata(parent).unwrap().permissions();
+        dir_perms.set_mode(if owner.is_some() { 0o700 } else { 0o755 });
+        fs::set_permissions(parent, dir_perms).unwrap();
+        apply_owner(parent, owner);
     }
 
     let _ = fs::remove_file(socket_path);
@@ -78,8 +87,9 @@ fn bind_socket(socket_path: &str) -> UnixListener {
     let listener = UnixListener::bind(socket_path).expect("Failed to bind socket");
 
     let mut perms = fs::metadata(socket_path).unwrap().permissions();
-    perms.set_mode(0o666);
+    perms.set_mode(SOCKET_MODE);
     fs::set_permissions(socket_path, perms).unwrap();
+    apply_owner(Path::new(socket_path), owner);
 
     listener
 }
@@ -299,5 +309,24 @@ fn handle_stop_recording(is_recording: &Arc<AtomicBool>) {
         info!("[daemon] Stopped recording.");
     } else {
         info!("[daemon] No recording was running.");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn socket_permissions_are_owner_and_group_only() {
+        let dir = std::env::temp_dir().join(format!("wmacro-socket-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let socket_path = dir.join("wmacro.sock");
+        let listener = bind_socket(socket_path.to_str().unwrap());
+
+        let mode = fs::metadata(&socket_path).unwrap().permissions().mode() & 0o777;
+
+        assert_eq!(mode, 0o660);
+        drop(listener);
+        fs::remove_dir_all(dir).unwrap();
     }
 }
