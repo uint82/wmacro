@@ -64,28 +64,34 @@ fn sorted_indices(ide: &IdeState) -> Vec<usize> {
     idxs
 }
 
-pub(crate) fn handle_move_up(ide: &mut IdeState, commands: &mut [MacroCommand]) {
+pub(crate) fn handle_move_up(ide: &mut IdeState, commands: &mut [MacroCommand]) -> bool {
     let idxs = sorted_indices(ide);
     ide.selected.clear();
+    let mut moved = false;
     for &idx in &idxs {
         if idx > 0 {
             commands.swap(idx, idx - 1);
             ide.selected.insert(idx - 1);
+            moved = true;
         }
     }
+    moved
 }
 
-pub(crate) fn handle_move_down(ide: &mut IdeState, commands: &mut [MacroCommand]) {
+pub(crate) fn handle_move_down(ide: &mut IdeState, commands: &mut [MacroCommand]) -> bool {
     let mut idxs: Vec<usize> = ide.selected.iter().copied().collect();
     idxs.sort_unstable_by(|a, b| b.cmp(a));
     ide.selected.clear();
     let max_idx = commands.len().saturating_sub(1);
+    let mut moved = false;
     for &idx in &idxs {
         if idx < max_idx {
             commands.swap(idx, idx + 1);
             ide.selected.insert(idx + 1);
+            moved = true;
         }
     }
+    moved
 }
 
 fn handle_copy(ide: &mut IdeState, commands: &[MacroCommand]) {
@@ -97,12 +103,15 @@ fn handle_copy(ide: &mut IdeState, commands: &[MacroCommand]) {
         .collect();
 }
 
-fn handle_duplicate(ide: &mut IdeState, commands: &mut Vec<MacroCommand>) {
+fn handle_duplicate(ide: &mut IdeState, commands: &mut Vec<MacroCommand>) -> bool {
     let idxs = sorted_indices(ide);
     let to_duplicate: Vec<MacroCommand> = idxs
         .iter()
         .filter_map(|&i| commands.get(i).cloned())
         .collect();
+    if to_duplicate.is_empty() {
+        return false;
+    }
 
     let insert_idx = idxs
         .last()
@@ -115,23 +124,33 @@ fn handle_duplicate(ide: &mut IdeState, commands: &mut Vec<MacroCommand>) {
         rename_label_if_needed(&mut cloned, commands);
         commands.insert(insert_idx + i, cloned);
     }
+    true
 }
 
-fn handle_paste_at(ide: &IdeState, commands: &mut Vec<MacroCommand>, insert_idx: usize) {
+fn handle_paste_at(ide: &IdeState, commands: &mut Vec<MacroCommand>, insert_idx: usize) -> bool {
+    if ide.clipboard.is_empty() {
+        return false;
+    }
+
     for (i, original) in ide.clipboard.iter().enumerate() {
         let mut cloned = original.clone();
         rename_label_if_needed(&mut cloned, commands);
         commands.insert(insert_idx + i, cloned);
     }
+    true
 }
 
-fn handle_delete(ide: &mut IdeState, commands: &mut Vec<MacroCommand>) {
+fn handle_delete(ide: &mut IdeState, commands: &mut Vec<MacroCommand>) -> bool {
     let mut idxs: Vec<usize> = ide.selected.iter().copied().collect();
+    if idxs.is_empty() {
+        return false;
+    }
     idxs.sort_unstable_by(|a, b| b.cmp(a));
     for &idx in &idxs {
         commands.remove(idx);
     }
     ide.selected.clear();
+    true
 }
 
 fn handle_move_payload(
@@ -139,7 +158,11 @@ fn handle_move_payload(
     commands: &mut Vec<MacroCommand>,
     from_indices: &[usize],
     to_idx: usize,
-) {
+) -> bool {
+    if from_indices.is_empty() {
+        return false;
+    }
+
     let mut sorted_from = from_indices.to_vec();
     sorted_from.sort_unstable();
 
@@ -158,12 +181,7 @@ fn handle_move_payload(
     for offset in 0..from_indices.len() {
         ide.selected.insert(actual_target + offset);
     }
-}
-
-pub(crate) fn sync_event_count(macro_state: &mut crate::state::MacroState) {
-    if let Some(m) = macro_state.current_macro.as_ref() {
-        macro_state.events_captured = m.commands.len();
-    }
+    true
 }
 
 pub fn handle_editor_actions(state: &SharedState, ide: &mut IdeState, actions: &EditorActions) {
@@ -226,9 +244,11 @@ pub fn handle_editor_actions(state: &SharedState, ide: &mut IdeState, actions: &
         super::row::toggle_fold(ide, idx);
     }
 
+    let mut changed = false;
+
     if actions.move_up {
         if let Some(m) = s.macro_state.current_macro.as_mut() {
-            handle_move_up(ide, &mut m.commands);
+            changed |= handle_move_up(ide, &mut m.commands);
         }
         let moved = ide.selected.len();
         s.status_msg = format!("Moved {moved} command{} up", plural(moved));
@@ -236,7 +256,7 @@ pub fn handle_editor_actions(state: &SharedState, ide: &mut IdeState, actions: &
 
     if actions.move_down {
         if let Some(m) = s.macro_state.current_macro.as_mut() {
-            handle_move_down(ide, &mut m.commands);
+            changed |= handle_move_down(ide, &mut m.commands);
         }
         let moved = ide.selected.len();
         s.status_msg = format!("Moved {moved} command{} down", plural(moved));
@@ -253,18 +273,16 @@ pub fn handle_editor_actions(state: &SharedState, ide: &mut IdeState, actions: &
     if actions.duplicate_selected {
         let duplicated = ide.selected.len();
         if let Some(m) = s.macro_state.current_macro.as_mut() {
-            handle_duplicate(ide, &mut m.commands);
+            changed |= handle_duplicate(ide, &mut m.commands);
         }
-        sync_event_count(&mut s.macro_state);
         s.status_msg = format!("Duplicated {duplicated} command{}", plural(duplicated));
     }
 
     if let Some(target_idx) = actions.paste_after {
         let pasted = ide.clipboard.len();
         if let Some(m) = s.macro_state.current_macro.as_mut() {
-            handle_paste_at(ide, &mut m.commands, target_idx + 1);
+            changed |= handle_paste_at(ide, &mut m.commands, target_idx + 1);
         }
-        sync_event_count(&mut s.macro_state);
         s.status_msg = format!("Pasted {pasted} command{}", plural(pasted));
     }
 
@@ -274,23 +292,22 @@ pub fn handle_editor_actions(state: &SharedState, ide: &mut IdeState, actions: &
             for cmd in ide.clipboard.iter() {
                 m.commands.push(cmd.clone());
             }
+            changed |= pasted > 0;
         }
-        sync_event_count(&mut s.macro_state);
         s.status_msg = format!("Pasted {pasted} command{}", plural(pasted));
     }
 
     if actions.delete_selected {
         let deleted = ide.selected.len();
         if let Some(m) = s.macro_state.current_macro.as_mut() {
-            handle_delete(ide, &mut m.commands);
+            changed |= handle_delete(ide, &mut m.commands);
         }
-        sync_event_count(&mut s.macro_state);
         s.status_msg = format!("Deleted {deleted} command{}", plural(deleted));
     }
 
     if let Some((from_indices, to_idx)) = &actions.move_payload {
         if let Some(m) = s.macro_state.current_macro.as_mut() {
-            handle_move_payload(ide, &mut m.commands, from_indices, *to_idx);
+            changed |= handle_move_payload(ide, &mut m.commands, from_indices, *to_idx);
         }
         let moved = from_indices.len();
         s.status_msg = format!("Moved {moved} command{}", plural(moved));
@@ -303,9 +320,109 @@ pub fn handle_editor_actions(state: &SharedState, ide: &mut IdeState, actions: &
             && let Some((label, previous)) = super::inline::edit_field(cmd, Some(text))
             && previous != *text
         {
-            s.macro_state.events_captured = m.commands.len();
-            s.unsaved_changes = true;
+            changed = true;
             s.status_msg = format!("Updated {} → \"{}\"", label, text);
         }
+    }
+
+    if changed {
+        s.mark_macro_modified();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::AppState;
+    use std::sync::{Arc, Mutex};
+
+    fn state_with(commands: Vec<MacroCommand>) -> SharedState {
+        let mut state = AppState::default();
+        let mut m = Macro::new("test");
+        m.commands = commands;
+        state.macro_state.current_macro = Some(m);
+        state.macro_state.events_captured = state
+            .macro_state
+            .current_macro
+            .as_ref()
+            .unwrap()
+            .commands
+            .len();
+        Arc::new(Mutex::new(state))
+    }
+
+    fn comment(text: &str) -> MacroCommand {
+        MacroCommand::Comment(text.to_string())
+    }
+
+    #[test]
+    fn delete_selected_marks_macro_dirty() {
+        let state = state_with(vec![comment("one"), comment("two")]);
+        let mut ide = IdeState::default();
+        ide.selected.insert(0);
+        let actions = EditorActions {
+            delete_selected: true,
+            ..Default::default()
+        };
+
+        handle_editor_actions(&state, &mut ide, &actions);
+
+        let s = state.lock().unwrap();
+        assert!(s.unsaved_changes);
+        assert_eq!(s.macro_state.events_captured, 1);
+    }
+
+    #[test]
+    fn move_up_marks_macro_dirty() {
+        let state = state_with(vec![comment("one"), comment("two")]);
+        let mut ide = IdeState::default();
+        ide.selected.insert(1);
+        let actions = EditorActions {
+            move_up: true,
+            ..Default::default()
+        };
+
+        handle_editor_actions(&state, &mut ide, &actions);
+
+        let s = state.lock().unwrap();
+        assert!(s.unsaved_changes);
+        assert_eq!(
+            s.macro_state.current_macro.as_ref().unwrap().commands[0],
+            comment("two")
+        );
+    }
+
+    #[test]
+    fn move_up_at_top_does_not_mark_macro_dirty() {
+        let state = state_with(vec![comment("one"), comment("two")]);
+        let mut ide = IdeState::default();
+        ide.selected.insert(0);
+        let actions = EditorActions {
+            move_up: true,
+            ..Default::default()
+        };
+
+        handle_editor_actions(&state, &mut ide, &actions);
+
+        assert!(!state.lock().unwrap().unsaved_changes);
+    }
+
+    #[test]
+    fn paste_with_empty_clipboard_does_not_mark_macro_dirty() {
+        let state = state_with(vec![comment("one")]);
+        let mut ide = IdeState::default();
+        let actions = EditorActions {
+            paste_end: true,
+            ..Default::default()
+        };
+
+        handle_editor_actions(&state, &mut ide, &actions);
+
+        let s = state.lock().unwrap();
+        assert!(!s.unsaved_changes);
+        assert_eq!(
+            s.macro_state.current_macro.as_ref().unwrap().commands.len(),
+            1
+        );
     }
 }

@@ -255,7 +255,7 @@ impl DelayModal {
                     s.macro_state.push_undo();
                     if let Some(m) = s.macro_state.current_macro.as_mut() {
                         let updated = m.apply_bulk_delay(&delay_targets, ms);
-                        s.unsaved_changes = true;
+                        s.mark_macro_modified();
                         s.status_msg = format!(
                             "Updated {updated} delay{} to {ms} ms",
                             if updated == 1 { "" } else { "s" }

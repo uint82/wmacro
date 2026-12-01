@@ -287,6 +287,34 @@ impl AppState {
         app_state
     }
 
+    /// Records a successful macro edit: keeps the derived event count in sync and arms the close prompt.
+    pub fn mark_macro_modified(&mut self) {
+        if let Some(m) = self.macro_state.current_macro.as_ref() {
+            self.macro_state.events_captured = m.commands.len();
+        }
+        self.unsaved_changes = true;
+    }
+
+    /// Replaces one command as a single undo step. Stale indices and identical replacements are ignored.
+    pub fn replace_current_command(&mut self, idx: usize, cmd: MacroCommand) -> bool {
+        let Some(current) = self.macro_state.current_macro.as_ref() else {
+            return false;
+        };
+        let Some(current_cmd) = current.commands.get(idx) else {
+            return false;
+        };
+        if current_cmd == &cmd {
+            return false;
+        }
+
+        self.macro_state.push_undo();
+        if let Some(m) = self.macro_state.current_macro.as_mut() {
+            m.commands[idx] = cmd;
+        }
+        self.mark_macro_modified();
+        true
+    }
+
     pub fn to_settings(&self) -> Settings {
         Settings {
             record_hotkey: self.macro_state.record_hotkey,
@@ -315,4 +343,82 @@ pub type SharedState = Arc<Mutex<AppState>>;
 
 pub fn new_shared_state() -> SharedState {
     Arc::new(Mutex::new(AppState::with_settings(Settings::load())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state_with(commands: Vec<MacroCommand>) -> AppState {
+        let mut state = AppState::default();
+        let mut m = Macro::new("test");
+        m.commands = commands;
+        state.macro_state.current_macro = Some(m);
+        state
+    }
+
+    fn comment(text: &str) -> MacroCommand {
+        MacroCommand::Comment(text.to_string())
+    }
+
+    #[test]
+    fn mark_macro_modified_sets_dirty_and_syncs_event_count() {
+        let mut state = state_with(vec![comment("one"), comment("two")]);
+        state.macro_state.events_captured = 0;
+
+        state.mark_macro_modified();
+
+        assert!(state.unsaved_changes);
+        assert_eq!(state.macro_state.events_captured, 2);
+    }
+
+    #[test]
+    fn replace_current_command_records_undo_and_marks_dirty() {
+        let mut state = state_with(vec![comment("old")]);
+
+        let replaced = state.replace_current_command(0, comment("new"));
+
+        assert!(replaced);
+        assert!(state.unsaved_changes);
+        assert_eq!(state.macro_state.undo_stack.len(), 1);
+        assert_eq!(
+            state.macro_state.current_macro.as_ref().unwrap().commands[0],
+            comment("new")
+        );
+    }
+
+    #[test]
+    fn replace_current_command_ignores_stale_index() {
+        let mut state = state_with(vec![comment("old")]);
+
+        let replaced = state.replace_current_command(1, comment("new"));
+
+        assert!(!replaced);
+        assert!(!state.unsaved_changes);
+        assert!(state.macro_state.undo_stack.is_empty());
+    }
+
+    #[test]
+    fn replace_current_command_ignores_unchanged_command() {
+        let mut state = state_with(vec![comment("same")]);
+
+        let replaced = state.replace_current_command(0, comment("same"));
+
+        assert!(!replaced);
+        assert!(!state.unsaved_changes);
+        assert!(state.macro_state.undo_stack.is_empty());
+    }
+
+    #[test]
+    fn undo_restores_command_replaced_through_modal_path() {
+        let mut state = state_with(vec![comment("old")]);
+        state.replace_current_command(0, comment("new"));
+
+        assert!(state.macro_state.undo());
+
+        assert_eq!(
+            state.macro_state.current_macro.as_ref().unwrap().commands[0],
+            comment("old")
+        );
+    }
 }

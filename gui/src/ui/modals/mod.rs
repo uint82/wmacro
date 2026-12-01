@@ -561,11 +561,7 @@ pub fn render_modal(ctx: &egui::Context, state: &SharedState, ide: &mut IdeState
                     log::error!("State mutex poisoned: {e}");
                     e.into_inner()
                 });
-                if let Some(m) = s.macro_state.current_macro.as_mut()
-                    && idx < m.commands.len()
-                {
-                    m.commands[idx] = cmd;
-                }
+                s.replace_current_command(idx, cmd);
             } else {
                 ide.append_command_after_selection(state, cmd);
             }
